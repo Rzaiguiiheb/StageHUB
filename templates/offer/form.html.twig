@@ -7,5 +7,12 @@
 
 {{ form(form) }}
 
+{# Suggestions for the skills field, built from skills other companies already use. #}
+<datalist id="skill-list">
+    {% for skill in skills %}
+        <option value="{{ skill.name }}"></option>
+    {% endfor %}
+</datalist>
+
 <a class="btn btn-outline-secondary mt-3" href="{{ path('offer_manage') }}">Back to manage offers</a>
 {% endblock %}
