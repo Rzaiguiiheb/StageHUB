@@ -29,18 +29,15 @@
                 <i class="bi bi-compass"></i> Catalog
             </a>
             <a class="nav-link {{ route == 'offer_manage' ? 'active' : '' }}" href="{{ path('offer_manage') }}">
-                <i class="bi bi-kanban"></i> Manage offers
+                <i class="bi bi-kanban"></i> My offers
             </a>
             <a class="nav-link {{ route == 'offer_new' ? 'active' : '' }}" href="{{ path('offer_new') }}">
                 <i class="bi bi-plus-circle"></i> New offer
             </a>
 
-            <div class="nav-label">Companies</div>
-            <a class="nav-link {{ route starts with 'company_' and route != 'company_new' ? 'active' : '' }}" href="{{ path('company_index') }}">
-                <i class="bi bi-building"></i> Companies
-            </a>
-            <a class="nav-link {{ route == 'company_new' ? 'active' : '' }}" href="{{ path('company_new') }}">
-                <i class="bi bi-building-add"></i> New company
+            <div class="nav-label">Company</div>
+            <a class="nav-link {{ route in ['company_mine', 'company_index', 'company_new', 'company_edit'] ? 'active' : '' }}" href="{{ path('company_mine') }}">
+                <i class="bi bi-building"></i> My company
             </a>
         </nav>
 
