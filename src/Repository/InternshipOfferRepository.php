@@ -17,8 +17,9 @@ class InternshipOfferRepository extends ServiceEntityRepository
 
     /**
      * Searches published offers by optional keyword, skill, city and duration.
+     * City matching ignores case and accepts partial names, so "tun" finds "Tunis".
      *
-     * @param array{q?: string, skill?: int, city?: string, minWeeks?: int, maxWeeks?: int} $criteria
+     * @param array{q?: string, skill?: int|null, city?: string, minWeeks?: int|null, maxWeeks?: int|null} $criteria
      */
     public function findPublishedByFilters(array $criteria, int $page = 1, int $perPage = 10): Paginator
     {
@@ -31,13 +32,14 @@ class InternshipOfferRepository extends ServiceEntityRepository
 
         if (!empty($criteria['q'])) {
             $qb->andWhere('o.title LIKE :q OR o.description LIKE :q OR c.name LIKE :q')
-               ->setParameter('q', '%' . $criteria['q'] . '%');
+               ->setParameter('q', '%'.$criteria['q'].'%');
         }
         if (!empty($criteria['skill'])) {
             $qb->andWhere('s.id = :skill')->setParameter('skill', $criteria['skill']);
         }
         if (!empty($criteria['city'])) {
-            $qb->andWhere('o.city = :city')->setParameter('city', $criteria['city']);
+            $qb->andWhere('LOWER(o.city) LIKE :city')
+               ->setParameter('city', '%'.mb_strtolower($criteria['city']).'%');
         }
         if (!empty($criteria['minWeeks'])) {
             $qb->andWhere('o.durationWeeks >= :minWeeks')->setParameter('minWeeks', $criteria['minWeeks']);
