@@ -4,6 +4,7 @@ namespace App\Controller;
 
 use App\Entity\Company;
 use App\Form\CompanyType;
+use App\Service\CurrentCompany;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -11,20 +12,45 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
+/**
+ * A company representative has exactly one company. They create it once, then edit it freely.
+ */
 #[Route('/companies')]
 class CompanyController extends AbstractController
 {
+    /** There is no public company list for representatives, so this goes to their own company. */
     #[Route('', name: 'company_index', methods: ['GET'])]
-    public function index(EntityManagerInterface $em): Response
+    public function index(): Response
     {
-        $companies = $em->getRepository(Company::class)->findBy([], ['name' => 'ASC']);
+        return $this->redirectToRoute('company_mine');
+    }
 
-        return $this->render('company/index.html.twig', ['companies' => $companies]);
+    #[Route('/mine', name: 'company_mine', methods: ['GET'])]
+    public function mine(CurrentCompany $current): Response
+    {
+        $company = $current->get();
+
+        if ($company === null) {
+            $this->addFlash('info', 'Create your company first. You can publish internship offers once it is set up.');
+
+            return $this->redirectToRoute('company_new');
+        }
+
+        return $this->render('company/show.html.twig', [
+            'company' => $company,
+            'canManage' => true,
+        ]);
     }
 
     #[Route('/new', name: 'company_new', methods: ['GET', 'POST'])]
-    public function new(Request $request, EntityManagerInterface $em): Response
+    public function new(Request $request, EntityManagerInterface $em, CurrentCompany $current): Response
     {
+        if ($current->get() !== null) {
+            $this->addFlash('info', 'You already have a company. You can edit its details here.');
+
+            return $this->redirectToRoute('company_mine');
+        }
+
         $company = new Company();
         $form = $this->createForm(CompanyType::class, $company);
         $form->handleRequest($request);
@@ -34,26 +60,31 @@ class CompanyController extends AbstractController
             $em->persist($company);
             $em->flush();
 
-            $this->addFlash('success', 'Company created.');
+            $this->addFlash('success', 'Company created. Your offers will be published under this company once an administrator verifies it.');
 
-            return $this->redirectToRoute('company_show', ['id' => $company->getId()]);
+            return $this->redirectToRoute('company_mine');
         }
 
         return $this->render('company/form.html.twig', [
             'form' => $form,
-            'title' => 'New company',
+            'title' => 'Create your company',
         ]);
     }
 
     #[Route('/{id<\d+>}', name: 'company_show', methods: ['GET'])]
-    public function show(Company $company): Response
+    public function show(Company $company, CurrentCompany $current): Response
     {
-        return $this->render('company/show.html.twig', ['company' => $company]);
+        return $this->render('company/show.html.twig', [
+            'company' => $company,
+            'canManage' => $this->isOwner($company, $current),
+        ]);
     }
 
     #[Route('/{id<\d+>}/edit', name: 'company_edit', methods: ['GET', 'POST'])]
-    public function edit(Company $company, Request $request, EntityManagerInterface $em): Response
+    public function edit(Company $company, Request $request, EntityManagerInterface $em, CurrentCompany $current): Response
     {
+        $this->assertOwner($company, $current);
+
         $form = $this->createForm(CompanyType::class, $company);
         $form->handleRequest($request);
 
@@ -61,21 +92,23 @@ class CompanyController extends AbstractController
             $this->storeLogo($form->get('logoFile')->getData(), $company);
             $em->flush();
 
-            $this->addFlash('success', 'Company updated.');
+            $this->addFlash('success', 'Company details updated.');
 
-            return $this->redirectToRoute('company_show', ['id' => $company->getId()]);
+            return $this->redirectToRoute('company_mine');
         }
 
         return $this->render('company/form.html.twig', [
             'form' => $form,
-            'title' => 'Edit company',
+            'title' => 'Edit your company',
             'company' => $company,
         ]);
     }
 
     #[Route('/{id<\d+>}/delete', name: 'company_delete', methods: ['POST'])]
-    public function delete(Company $company, Request $request, EntityManagerInterface $em): Response
+    public function delete(Company $company, Request $request, EntityManagerInterface $em, CurrentCompany $current): Response
     {
+        $this->assertOwner($company, $current);
+
         if (!$this->isCsrfTokenValid('delete'.$company->getId(), $request->getPayload()->getString('_token'))) {
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
@@ -84,9 +117,24 @@ class CompanyController extends AbstractController
         $em->remove($company);
         $em->flush();
 
-        $this->addFlash('success', 'Company deleted.');
+        $this->addFlash('success', 'Company and its offers were deleted.');
 
         return $this->redirectToRoute('company_index');
+    }
+
+    private function isOwner(Company $company, CurrentCompany $current): bool
+    {
+        $mine = $current->get();
+
+        return $mine !== null && $mine->getId() === $company->getId();
+    }
+
+    /** Only the representative's own company can be edited or deleted. */
+    private function assertOwner(Company $company, CurrentCompany $current): void
+    {
+        if (!$this->isOwner($company, $current)) {
+            throw $this->createNotFoundException('This company is not available.');
+        }
     }
 
     /**
