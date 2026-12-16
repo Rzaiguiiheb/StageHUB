@@ -9,6 +9,9 @@ use App\Repository\InternshipOfferRepository;
 use App\Repository\SkillRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\FormError;
+use Symfony\Component\Form\FormInterface;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -59,7 +62,8 @@ class InternshipOfferController extends AbstractController
         $form = $this->createForm(InternshipOfferType::class, $offer);
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
+        if ($form->isSubmitted() && $form->isValid() && $this->checkContent($form, $offer)) {
+            $this->storeCatalog($form->get('catalogFile')->getData(), $offer);
             $this->syncSkills($offer, (string) $form->get('skillsText')->getData(), $skills, $em);
             $em->persist($offer);
             $em->flush();
@@ -95,7 +99,8 @@ class InternshipOfferController extends AbstractController
 
         $form->handleRequest($request);
 
-        if ($form->isSubmitted() && $form->isValid()) {
+        if ($form->isSubmitted() && $form->isValid() && $this->checkContent($form, $offer)) {
+            $this->storeCatalog($form->get('catalogFile')->getData(), $offer);
             $this->syncSkills($offer, (string) $form->get('skillsText')->getData(), $skills, $em);
             $em->flush();
 
@@ -145,11 +150,65 @@ class InternshipOfferController extends AbstractController
     {
         $this->checkCsrf($offer, 'delete', $request);
 
+        $this->deleteCatalogFile($offer);
         $em->remove($offer);
         $em->flush();
         $this->addFlash('success', 'Offer deleted.');
 
         return $this->redirectToRoute('offer_manage');
+    }
+
+    /**
+     * An offer needs a written description, a PDF catalog, or both.
+     * Returns false and shows an error on the description field when neither is present.
+     */
+    private function checkContent(FormInterface $form, InternshipOffer $offer): bool
+    {
+        $description = trim((string) $offer->getDescription());
+        $offer->setDescription($description === '' ? null : $description);
+
+        $hasFile = $form->get('catalogFile')->getData() !== null;
+        $hasCatalog = $hasFile || $offer->getCatalogPath() !== null;
+
+        if ($offer->getDescription() === null && !$hasCatalog) {
+            $form->get('description')->addError(new FormError('Write a description or upload a PDF catalog.'));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** Saves an uploaded PDF under public/uploads/offers/catalogs and records its path. */
+    private function storeCatalog(?UploadedFile $file, InternshipOffer $offer): void
+    {
+        if ($file === null) {
+            return;
+        }
+
+        $this->deleteCatalogFile($offer);
+
+        $dir = $this->getParameter('upload_dir').'/offers/catalogs';
+        if (!is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+
+        $name = bin2hex(random_bytes(8)).'.pdf';
+        $file->move($dir, $name);
+
+        $offer->setCatalogPath('uploads/offers/catalogs/'.$name);
+    }
+
+    private function deleteCatalogFile(InternshipOffer $offer): void
+    {
+        if ($offer->getCatalogPath() === null) {
+            return;
+        }
+
+        $path = $this->getParameter('kernel.project_dir').'/public/'.$offer->getCatalogPath();
+        if (is_file($path)) {
+            unlink($path);
+        }
     }
 
     /**
