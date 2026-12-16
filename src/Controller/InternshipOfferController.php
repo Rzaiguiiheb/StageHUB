@@ -63,7 +63,7 @@ class InternshipOfferController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid() && $this->checkContent($form, $offer)) {
-            $this->storeCatalog($form->get('catalogFile')->getData(), $offer);
+            $this->applyCatalog($form, $offer);
             $this->syncSkills($offer, (string) $form->get('skillsText')->getData(), $skills, $em);
             $em->persist($offer);
             $em->flush();
@@ -100,7 +100,7 @@ class InternshipOfferController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid() && $this->checkContent($form, $offer)) {
-            $this->storeCatalog($form->get('catalogFile')->getData(), $offer);
+            $this->applyCatalog($form, $offer);
             $this->syncSkills($offer, (string) $form->get('skillsText')->getData(), $skills, $em);
             $em->flush();
 
@@ -112,6 +112,7 @@ class InternshipOfferController extends AbstractController
         return $this->render('offer/form.html.twig', [
             'form' => $form,
             'title' => 'Edit internship offer',
+            'offer' => $offer,
             'skills' => $skills->findAllOrderedByName(),
         ]);
     }
@@ -167,10 +168,11 @@ class InternshipOfferController extends AbstractController
         $description = trim((string) $offer->getDescription());
         $offer->setDescription($description === '' ? null : $description);
 
-        $hasFile = $form->get('catalogFile')->getData() !== null;
-        $hasCatalog = $hasFile || $offer->getCatalogPath() !== null;
+        $uploadsNewPdf = $form->get('catalogFile')->getData() !== null;
+        $removesPdf = (bool) $form->get('removeCatalog')->getData();
+        $keepsExistingPdf = $offer->getCatalogPath() !== null && !$removesPdf;
 
-        if ($offer->getDescription() === null && !$hasCatalog) {
+        if ($offer->getDescription() === null && !$uploadsNewPdf && !$keepsExistingPdf) {
             $form->get('description')->addError(new FormError('Write a description or upload a PDF catalog.'));
 
             return false;
@@ -179,13 +181,26 @@ class InternshipOfferController extends AbstractController
         return true;
     }
 
-    /** Saves an uploaded PDF under public/uploads/offers/catalogs and records its path. */
-    private function storeCatalog(?UploadedFile $file, InternshipOffer $offer): void
+    /** Uploads a new PDF, or removes the current one when the user asks for it. */
+    private function applyCatalog(FormInterface $form, InternshipOffer $offer): void
     {
-        if ($file === null) {
+        $file = $form->get('catalogFile')->getData();
+
+        if ($file !== null) {
+            $this->storeCatalog($file, $offer);
+
             return;
         }
 
+        if ((bool) $form->get('removeCatalog')->getData()) {
+            $this->deleteCatalogFile($offer);
+            $offer->setCatalogPath(null);
+        }
+    }
+
+    /** Saves an uploaded PDF under public/uploads/offers/catalogs and records its path. */
+    private function storeCatalog(UploadedFile $file, InternshipOffer $offer): void
+    {
         $this->deleteCatalogFile($offer);
 
         $dir = $this->getParameter('upload_dir').'/offers/catalogs';
