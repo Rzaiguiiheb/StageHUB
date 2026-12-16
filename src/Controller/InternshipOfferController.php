@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Entity\InternshipOffer;
 use App\Entity\Skill;
 use App\Form\InternshipOfferType;
+use App\Repository\CompanyRepository;
 use App\Repository\InternshipOfferRepository;
 use App\Repository\SkillRepository;
 use App\Service\CurrentCompany;
@@ -24,7 +25,7 @@ class InternshipOfferController extends AbstractController
 
     /** Public catalog: published offers from every company, with search, filters and pagination. */
     #[Route('', name: 'offer_index', methods: ['GET'])]
-    public function index(Request $request, InternshipOfferRepository $offers, SkillRepository $skills): Response
+    public function index(Request $request, InternshipOfferRepository $offers, SkillRepository $skills, CompanyRepository $companies): Response
     {
         $errors = [];
 
@@ -46,9 +47,15 @@ class InternshipOfferController extends AbstractController
         $paginator = $offers->findPublishedByFilters($criteria, $page, self::PER_PAGE);
         $pages = max(1, (int) ceil(count($paginator) / self::PER_PAGE));
 
+        $companyNames = array_map(
+            static fn ($company) => $company->getName(),
+            $companies->findBy([], ['name' => 'ASC']),
+        );
+
         return $this->render('offer/index.html.twig', [
             'offers' => $paginator,
             'skills' => $skills->findAllOrderedByName(),
+            'companyNames' => $companyNames,
             'criteria' => $criteria,
             'page' => $page,
             'pages' => $pages,
