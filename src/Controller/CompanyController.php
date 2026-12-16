@@ -90,7 +90,7 @@ class CompanyController extends AbstractController
     }
 
     /**
-     * Saves an uploaded logo under public/uploads/logos and records its path.
+     * Saves an uploaded logo under public/uploads/companies/logos and records its path.
      * The previous logo file is removed when a new one replaces it.
      */
     private function storeLogo(?UploadedFile $file, Company $company): void
@@ -101,7 +101,7 @@ class CompanyController extends AbstractController
 
         $this->deleteLogoFile($company);
 
-        $dir = $this->getParameter('upload_dir').'/logos';
+        $dir = $this->getParameter('upload_dir').'/companies/logos';
         if (!is_dir($dir)) {
             mkdir($dir, 0775, true);
         }
@@ -109,7 +109,7 @@ class CompanyController extends AbstractController
         $name = bin2hex(random_bytes(8)).'.'.$file->guessExtension();
         $file->move($dir, $name);
 
-        $company->setLogoPath('uploads/logos/'.$name);
+        $company->setLogoPath('uploads/companies/logos/'.$name);
     }
 
     private function deleteLogoFile(Company $company): void
