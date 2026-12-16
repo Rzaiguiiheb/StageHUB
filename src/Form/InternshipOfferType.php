@@ -6,6 +6,7 @@ use App\Entity\Company;
 use App\Entity\InternshipOffer;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
@@ -21,27 +22,13 @@ class InternshipOfferType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('title', TextType::class)
-            ->add('description', TextareaType::class, [
-                'required' => false,
-                'help' => 'Write a description, or upload a PDF catalog below. You can use both.',
-                'attr' => ['rows' => 6],
-            ])
-            ->add('catalogFile', FileType::class, [
-                'label' => 'PDF catalog',
-                'mapped' => false,
-                'required' => false,
-                'constraints' => [
-                    new File(
-                        maxSize: '10M',
-                        mimeTypes: ['application/pdf'],
-                        mimeTypesMessage: 'Please upload a PDF file.',
-                    ),
-                ],
+            ->add('title', TextType::class, [
+                'attr' => ['placeholder' => 'e.g. Full-stack developer intern'],
             ])
             ->add('company', EntityType::class, [
                 'class' => Company::class,
                 'choice_label' => 'name',
+                'placeholder' => 'Choose a company',
             ])
             ->add('type', ChoiceType::class, [
                 'choices' => [
@@ -51,6 +38,9 @@ class InternshipOfferType extends AbstractType
                     'PFE perfectionnement' => InternshipOffer::TYPE_PFE_PERFECTIONNEMENT,
                 ],
             ])
+            ->add('city', TextType::class, [
+                'attr' => ['placeholder' => 'e.g. Tunis'],
+            ])
             ->add('startDate', DateType::class, [
                 'widget' => 'single_text',
                 'input' => 'datetime_immutable',
@@ -59,9 +49,12 @@ class InternshipOfferType extends AbstractType
                 'widget' => 'single_text',
                 'input' => 'datetime_immutable',
             ])
-            ->add('durationWeeks', IntegerType::class)
-            ->add('city', TextType::class)
-            ->add('nbStudents', IntegerType::class)
+            ->add('durationWeeks', IntegerType::class, [
+                'attr' => ['min' => 1],
+            ])
+            ->add('nbStudents', IntegerType::class, [
+                'attr' => ['min' => 0],
+            ])
             ->add('skillsText', TextType::class, [
                 'label' => 'Skills',
                 'mapped' => false,
@@ -71,6 +64,29 @@ class InternshipOfferType extends AbstractType
                     'list' => 'skill-list',
                     'placeholder' => 'PHP, Symfony, Docker',
                 ],
+            ])
+            ->add('description', TextareaType::class, [
+                'required' => false,
+                'help' => 'Write a description, or upload a PDF catalog. You can use both.',
+                'attr' => ['rows' => 6, 'placeholder' => 'Describe the mission, the tasks and what the student will learn.'],
+            ])
+            ->add('catalogFile', FileType::class, [
+                'label' => 'PDF catalog',
+                'mapped' => false,
+                'required' => false,
+                'help' => 'Optional. PDF only, up to 10 MB. Uploading a new file replaces the current one.',
+                'constraints' => [
+                    new File(
+                        maxSize: '10M',
+                        mimeTypes: ['application/pdf'],
+                        mimeTypesMessage: 'Please upload a PDF file.',
+                    ),
+                ],
+            ])
+            ->add('removeCatalog', CheckboxType::class, [
+                'label' => 'Remove the current PDF catalog',
+                'mapped' => false,
+                'required' => false,
             ]);
     }
 
