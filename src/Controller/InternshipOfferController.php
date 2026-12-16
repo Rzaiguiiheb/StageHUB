@@ -7,6 +7,7 @@ use App\Entity\Skill;
 use App\Form\InternshipOfferType;
 use App\Repository\InternshipOfferRepository;
 use App\Repository\SkillRepository;
+use App\Service\CurrentCompany;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormError;
@@ -21,7 +22,7 @@ class InternshipOfferController extends AbstractController
 {
     private const PER_PAGE = 10;
 
-    /** Public catalog: published offers only, with search, filters and pagination. */
+    /** Public catalog: published offers from every company, with search, filters and pagination. */
     #[Route('', name: 'offer_index', methods: ['GET'])]
     public function index(Request $request, InternshipOfferRepository $offers, SkillRepository $skills): Response
     {
@@ -55,19 +56,37 @@ class InternshipOfferController extends AbstractController
         ]);
     }
 
-    /** Management list for administrators and company representatives: all statuses. */
+    /** The representative's own offers, in every status. */
     #[Route('/manage', name: 'offer_manage', methods: ['GET'])]
-    public function manage(InternshipOfferRepository $offers): Response
+    public function manage(InternshipOfferRepository $offers, CurrentCompany $current): Response
     {
+        $company = $current->get();
+
+        if ($company === null) {
+            $this->addFlash('info', 'Create your company first. Offers are published under it.');
+
+            return $this->redirectToRoute('company_new');
+        }
+
         return $this->render('offer/manage.html.twig', [
-            'offers' => $offers->findBy([], ['createdAt' => 'DESC']),
+            'offers' => $offers->findBy(['company' => $company], ['createdAt' => 'DESC']),
         ]);
     }
 
     #[Route('/new', name: 'offer_new', methods: ['GET', 'POST'])]
-    public function new(Request $request, EntityManagerInterface $em, SkillRepository $skills): Response
+    public function new(Request $request, EntityManagerInterface $em, SkillRepository $skills, CurrentCompany $current): Response
     {
+        $company = $current->get();
+
+        if ($company === null) {
+            $this->addFlash('info', 'Create your company before adding internship offers.');
+
+            return $this->redirectToRoute('company_new');
+        }
+
         $offer = new InternshipOffer();
+        $offer->setCompany($company);
+
         $form = $this->createForm(InternshipOfferType::class, $offer);
         $form->handleRequest($request);
 
@@ -85,19 +104,26 @@ class InternshipOfferController extends AbstractController
         return $this->render('offer/form.html.twig', [
             'form' => $form,
             'title' => 'New internship offer',
+            'company' => $company,
             'skills' => $skills->findAllOrderedByName(),
         ]);
     }
 
+    /** Public offer page, visible to everyone. */
     #[Route('/{id<\d+>}', name: 'offer_show', methods: ['GET'])]
-    public function show(InternshipOffer $offer): Response
+    public function show(InternshipOffer $offer, CurrentCompany $current): Response
     {
-        return $this->render('offer/show.html.twig', ['offer' => $offer]);
+        return $this->render('offer/show.html.twig', [
+            'offer' => $offer,
+            'canManage' => $this->isOwner($offer, $current),
+        ]);
     }
 
     #[Route('/{id<\d+>}/edit', name: 'offer_edit', methods: ['GET', 'POST'])]
-    public function edit(InternshipOffer $offer, Request $request, EntityManagerInterface $em, SkillRepository $skills): Response
+    public function edit(InternshipOffer $offer, Request $request, EntityManagerInterface $em, SkillRepository $skills, CurrentCompany $current): Response
     {
+        $this->assertOwner($offer, $current);
+
         $form = $this->createForm(InternshipOfferType::class, $offer);
 
         // Pre-fill the comma-separated field with the offer's current skills.
@@ -122,14 +148,16 @@ class InternshipOfferController extends AbstractController
             'form' => $form,
             'title' => 'Edit internship offer',
             'offer' => $offer,
+            'company' => $offer->getCompany(),
             'skills' => $skills->findAllOrderedByName(),
         ]);
     }
 
     /** Publishing is refused unless the offer's company is verified. */
     #[Route('/{id<\d+>}/publish', name: 'offer_publish', methods: ['POST'])]
-    public function publish(InternshipOffer $offer, Request $request, EntityManagerInterface $em): Response
+    public function publish(InternshipOffer $offer, Request $request, EntityManagerInterface $em, CurrentCompany $current): Response
     {
+        $this->assertOwner($offer, $current);
         $this->checkCsrf($offer, 'publish', $request);
 
         try {
@@ -144,8 +172,9 @@ class InternshipOfferController extends AbstractController
     }
 
     #[Route('/{id<\d+>}/close', name: 'offer_close', methods: ['POST'])]
-    public function close(InternshipOffer $offer, Request $request, EntityManagerInterface $em): Response
+    public function close(InternshipOffer $offer, Request $request, EntityManagerInterface $em, CurrentCompany $current): Response
     {
+        $this->assertOwner($offer, $current);
         $this->checkCsrf($offer, 'close', $request);
 
         $offer->close();
@@ -156,8 +185,9 @@ class InternshipOfferController extends AbstractController
     }
 
     #[Route('/{id<\d+>}/delete', name: 'offer_delete', methods: ['POST'])]
-    public function delete(InternshipOffer $offer, Request $request, EntityManagerInterface $em): Response
+    public function delete(InternshipOffer $offer, Request $request, EntityManagerInterface $em, CurrentCompany $current): Response
     {
+        $this->assertOwner($offer, $current);
         $this->checkCsrf($offer, 'delete', $request);
 
         $this->deleteCatalogFile($offer);
@@ -166,6 +196,21 @@ class InternshipOfferController extends AbstractController
         $this->addFlash('success', 'Offer deleted.');
 
         return $this->redirectToRoute('offer_manage');
+    }
+
+    private function isOwner(InternshipOffer $offer, CurrentCompany $current): bool
+    {
+        $mine = $current->get();
+
+        return $mine !== null && $offer->getCompany()?->getId() === $mine->getId();
+    }
+
+    /** Only offers from the representative's own company can be changed. */
+    private function assertOwner(InternshipOffer $offer, CurrentCompany $current): void
+    {
+        if (!$this->isOwner($offer, $current)) {
+            throw $this->createNotFoundException('This offer is not available.');
+        }
     }
 
     /**
