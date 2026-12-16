@@ -35,13 +35,18 @@
 </form>
 
 {% for offer in offers %}
-    <div class="card mb-3">
+    {% set statusClass = offer.status == 'published' ? 'bg-success' : (offer.status == 'closed' ? 'bg-dark' : 'bg-secondary') %}
+    <div class="card mb-3 position-relative">
+        <span class="badge {{ statusClass }} position-absolute top-0 end-0 m-2">{{ offer.status }}</span>
         <div class="card-body">
-            <h5 class="card-title">
+            <h5 class="card-title pe-5">
                 <a href="{{ path('offer_show', {id: offer.id}) }}">{{ offer.title }}</a>
             </h5>
             <p class="mb-1 text-muted">
                 {{ offer.company.name }} · {{ offer.city }} · {{ offer.durationWeeks }} weeks
+                {% if offer.catalogPath %}
+                    · <a href="/{{ offer.catalogPath }}" target="_blank" rel="noopener">PDF catalog</a>
+                {% endif %}
             </p>
             <p class="mb-0">
                 {% for skill in offer.skills %}
