@@ -25,15 +25,23 @@ class InternshipOfferController extends AbstractController
     #[Route('', name: 'offer_index', methods: ['GET'])]
     public function index(Request $request, InternshipOfferRepository $offers, SkillRepository $skills): Response
     {
+        $errors = [];
+
         $criteria = [
             'q' => trim((string) $request->query->get('q', '')),
-            'skill' => $request->query->getInt('skill') ?: null,
+            'skill' => $this->optionalPositiveInt($request, 'skill', 'Skill', $errors),
             'city' => trim((string) $request->query->get('city', '')),
-            'minWeeks' => $request->query->getInt('minWeeks') ?: null,
-            'maxWeeks' => $request->query->getInt('maxWeeks') ?: null,
+            'minWeeks' => $this->optionalPositiveInt($request, 'minWeeks', 'Minimum weeks', $errors),
+            'maxWeeks' => $this->optionalPositiveInt($request, 'maxWeeks', 'Maximum weeks', $errors),
         ];
 
-        $page = max(1, $request->query->getInt('page', 1));
+        if ($criteria['minWeeks'] !== null && $criteria['maxWeeks'] !== null && $criteria['minWeeks'] > $criteria['maxWeeks']) {
+            $errors[] = 'Minimum weeks cannot be greater than maximum weeks. Both duration filters were ignored.';
+            $criteria['minWeeks'] = null;
+            $criteria['maxWeeks'] = null;
+        }
+
+        $page = $this->optionalPositiveInt($request, 'page', 'Page', $errors) ?? 1;
         $paginator = $offers->findPublishedByFilters($criteria, $page, self::PER_PAGE);
         $pages = max(1, (int) ceil(count($paginator) / self::PER_PAGE));
 
@@ -43,6 +51,7 @@ class InternshipOfferController extends AbstractController
             'criteria' => $criteria,
             'page' => $page,
             'pages' => $pages,
+            'errors' => $errors,
         ]);
     }
 
@@ -128,7 +137,7 @@ class InternshipOfferController extends AbstractController
             $em->flush();
             $this->addFlash('success', 'Offer published.');
         } catch (\LogicException $e) {
-            $this->addFlash('danger', $e->getMessage());
+            $this->addFlash('error', $e->getMessage());
         }
 
         return $this->redirectToRoute('offer_manage');
@@ -157,6 +166,27 @@ class InternshipOfferController extends AbstractController
         $this->addFlash('success', 'Offer deleted.');
 
         return $this->redirectToRoute('offer_manage');
+    }
+
+    /**
+     * Reads an optional whole number from the query string.
+     * Empty values are ignored. Invalid values add a readable message to $errors and return null.
+     */
+    private function optionalPositiveInt(Request $request, string $key, string $label, array &$errors): ?int
+    {
+        $raw = trim((string) $request->query->get($key, ''));
+
+        if ($raw === '') {
+            return null;
+        }
+
+        if (!ctype_digit($raw) || (int) $raw < 1) {
+            $errors[] = sprintf('%s must be a whole number greater than 0. This filter was ignored.', $label);
+
+            return null;
+        }
+
+        return (int) $raw;
     }
 
     /**
