@@ -1,0 +1,63 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Manage offers{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Manage offers</h1>
+    <div class="d-flex gap-2">
+        <a class="btn btn-outline-secondary" href="{{ path('offer_index') }}">Public catalog</a>
+        <a class="btn btn-primary" href="{{ path('offer_new') }}">New offer</a>
+    </div>
+</div>
+
+<table class="table align-middle">
+    <thead>
+        <tr>
+            <th>Title</th>
+            <th>Company</th>
+            <th>Status</th>
+            <th>Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for offer in offers %}
+            <tr>
+                <td><a href="{{ path('offer_show', {id: offer.id}) }}">{{ offer.title }}</a></td>
+                <td>
+                    {{ offer.company.name }}
+                    {% if not offer.company.verified %}
+                        <span class="badge bg-warning text-dark">unverified</span>
+                    {% endif %}
+                </td>
+                <td>{{ offer.status }}</td>
+                <td>
+                    <div class="d-flex gap-1 flex-wrap">
+                        <a class="btn btn-sm btn-outline-secondary" href="{{ path('offer_edit', {id: offer.id}) }}">Edit</a>
+
+                        {% if offer.status != 'published' %}
+                            <form method="post" action="{{ path('offer_publish', {id: offer.id}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('publish' ~ offer.id) }}">
+                                <button class="btn btn-sm btn-success">Publish</button>
+                            </form>
+                        {% else %}
+                            <form method="post" action="{{ path('offer_close', {id: offer.id}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('close' ~ offer.id) }}">
+                                <button class="btn btn-sm btn-warning">Close</button>
+                            </form>
+                        {% endif %}
+
+                        <form method="post" action="{{ path('offer_delete', {id: offer.id}) }}"
+                              onsubmit="return confirm('Delete this offer?');">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ offer.id) }}">
+                            <button class="btn btn-sm btn-danger">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+        {% else %}
+            <tr><td colspan="4">No offers yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

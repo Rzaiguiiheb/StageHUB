@@ -1,0 +1,11 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block body %}
+<h1>{{ title }}</h1>
+
+{{ form(form) }}
+
+<a class="btn btn-outline-secondary mt-3" href="{{ path('offer_manage') }}">Back to manage offers</a>
+{% endblock %}

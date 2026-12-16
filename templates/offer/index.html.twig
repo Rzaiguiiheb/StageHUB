@@ -1,0 +1,68 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Internship offers{% endblock %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1>Internship offers</h1>
+    <a class="btn btn-outline-primary" href="{{ path('offer_manage') }}">Manage offers</a>
+</div>
+
+<form method="get" class="row g-2 mb-4">
+    <div class="col-md-3">
+        <input class="form-control" name="q" placeholder="Keyword" value="{{ criteria.q }}">
+    </div>
+    <div class="col-md-2">
+        <select class="form-select" name="skill">
+            <option value="">All skills</option>
+            {% for skill in skills %}
+                <option value="{{ skill.id }}" {{ criteria.skill == skill.id ? 'selected' : '' }}>{{ skill.name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-md-2">
+        <input class="form-control" name="city" placeholder="City" value="{{ criteria.city }}">
+    </div>
+    <div class="col-md-2">
+        <input class="form-control" type="number" min="1" name="minWeeks" placeholder="Min weeks" value="{{ criteria.minWeeks }}">
+    </div>
+    <div class="col-md-2">
+        <input class="form-control" type="number" min="1" name="maxWeeks" placeholder="Max weeks" value="{{ criteria.maxWeeks }}">
+    </div>
+    <div class="col-md-1">
+        <button class="btn btn-primary w-100">Search</button>
+    </div>
+</form>
+
+{% for offer in offers %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">
+                <a href="{{ path('offer_show', {id: offer.id}) }}">{{ offer.title }}</a>
+            </h5>
+            <p class="mb-1 text-muted">
+                {{ offer.company.name }} · {{ offer.city }} · {{ offer.durationWeeks }} weeks
+            </p>
+            <p class="mb-0">
+                {% for skill in offer.skills %}
+                    <span class="badge bg-secondary me-1">{{ skill.name }}</span>
+                {% endfor %}
+            </p>
+        </div>
+    </div>
+{% else %}
+    <p>No offers match your search.</p>
+{% endfor %}
+
+{% if pages > 1 %}
+    <nav>
+        <ul class="pagination">
+            {% for p in 1..pages %}
+                <li class="page-item {{ p == page ? 'active' : '' }}">
+                    <a class="page-link" href="{{ path('offer_index', app.request.query.all|merge({page: p})) }}">{{ p }}</a>
+                </li>
+            {% endfor %}
+        </ul>
+    </nav>
+{% endif %}
+{% endblock %}
