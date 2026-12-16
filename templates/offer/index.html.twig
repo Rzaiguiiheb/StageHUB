@@ -8,7 +8,7 @@
         <h1 class="page-title">Internship catalog</h1>
         <p class="page-subtitle">Find a placement that matches your skills, city and schedule.</p>
     </div>
-    <a class="btn btn-outline-primary" href="{{ path('offer_manage') }}"><i class="bi bi-kanban"></i> Manage offers</a>
+    <a class="btn btn-outline-primary" href="{{ path('offer_manage') }}"><i class="bi bi-kanban"></i> My offers</a>
 </div>
 
 <form method="get" class="card-soft p-3 mb-4">
@@ -16,7 +16,9 @@
         <div class="col-lg-3">
             <div class="input-group">
                 <span class="input-group-text bg-white border-end-0" style="border-radius: 12px 0 0 12px; border-color: var(--sh-border);"><i class="bi bi-search"></i></span>
-                <input class="form-control border-start-0" name="q" placeholder="Keyword, company or title" value="{{ criteria.q }}" style="border-radius: 0 12px 12px 0;">
+                <input class="form-control border-start-0" name="q" placeholder="Keyword, company or title"
+                       value="{{ criteria.q }}" list="company-suggestions" autocomplete="off"
+                       style="border-radius: 0 12px 12px 0;">
             </div>
         </div>
         <div class="col-lg-2">
@@ -40,6 +42,13 @@
             <button class="btn btn-primary">Search</button>
         </div>
     </div>
+
+    {# Suggestions for the keyword field, built from the companies already in the system. #}
+    <datalist id="company-suggestions">
+        {% for name in companyNames %}
+            <option value="{{ name }}"></option>
+        {% endfor %}
+    </datalist>
 </form>
 
 {% if offers|length == 0 %}
