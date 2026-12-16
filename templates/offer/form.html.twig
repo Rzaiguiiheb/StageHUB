@@ -5,7 +5,10 @@
 {% block body %}
 <h1>{{ title }}</h1>
 
-{{ form(form) }}
+{{ form_start(form) }}
+    {{ form_widget(form) }}
+    <button type="submit" class="btn btn-primary mt-3">Save offer</button>
+{{ form_end(form) }}
 
 {# Suggestions for the skills field, built from skills other companies already use. #}
 <datalist id="skill-list">
