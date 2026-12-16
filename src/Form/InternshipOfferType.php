@@ -2,9 +2,7 @@
 
 namespace App\Form;
 
-use App\Entity\Company;
 use App\Entity\InternshipOffer;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -17,6 +15,9 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\File;
 
+/**
+ * The offer's company is not chosen here. The controller sets it to the representative's company.
+ */
 class InternshipOfferType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
@@ -24,11 +25,6 @@ class InternshipOfferType extends AbstractType
         $builder
             ->add('title', TextType::class, [
                 'attr' => ['placeholder' => 'e.g. Full-stack developer intern'],
-            ])
-            ->add('company', EntityType::class, [
-                'class' => Company::class,
-                'choice_label' => 'name',
-                'placeholder' => 'Choose a company',
             ])
             ->add('type', ChoiceType::class, [
                 'choices' => [
