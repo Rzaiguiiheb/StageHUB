@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\InternshipOffer;
+use App\Entity\Skill;
 use App\Form\InternshipOfferType;
 use App\Repository\InternshipOfferRepository;
 use App\Repository\SkillRepository;
@@ -52,13 +53,14 @@ class InternshipOfferController extends AbstractController
     }
 
     #[Route('/new', name: 'offer_new', methods: ['GET', 'POST'])]
-    public function new(Request $request, EntityManagerInterface $em): Response
+    public function new(Request $request, EntityManagerInterface $em, SkillRepository $skills): Response
     {
         $offer = new InternshipOffer();
         $form = $this->createForm(InternshipOfferType::class, $offer);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $this->syncSkills($offer, (string) $form->get('skillsText')->getData(), $skills, $em);
             $em->persist($offer);
             $em->flush();
 
@@ -70,6 +72,7 @@ class InternshipOfferController extends AbstractController
         return $this->render('offer/form.html.twig', [
             'form' => $form,
             'title' => 'New internship offer',
+            'skills' => $skills->findAllOrderedByName(),
         ]);
     }
 
@@ -80,12 +83,20 @@ class InternshipOfferController extends AbstractController
     }
 
     #[Route('/{id<\d+>}/edit', name: 'offer_edit', methods: ['GET', 'POST'])]
-    public function edit(InternshipOffer $offer, Request $request, EntityManagerInterface $em): Response
+    public function edit(InternshipOffer $offer, Request $request, EntityManagerInterface $em, SkillRepository $skills): Response
     {
         $form = $this->createForm(InternshipOfferType::class, $offer);
+
+        // Pre-fill the comma-separated field with the offer's current skills.
+        if (!$form->isSubmitted()) {
+            $names = array_map(static fn (Skill $s) => $s->getName(), $offer->getSkills()->toArray());
+            $form->get('skillsText')->setData(implode(', ', $names));
+        }
+
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
+            $this->syncSkills($offer, (string) $form->get('skillsText')->getData(), $skills, $em);
             $em->flush();
 
             $this->addFlash('success', 'Offer updated.');
@@ -96,6 +107,7 @@ class InternshipOfferController extends AbstractController
         return $this->render('offer/form.html.twig', [
             'form' => $form,
             'title' => 'Edit internship offer',
+            'skills' => $skills->findAllOrderedByName(),
         ]);
     }
 
@@ -138,6 +150,40 @@ class InternshipOfferController extends AbstractController
         $this->addFlash('success', 'Offer deleted.');
 
         return $this->redirectToRoute('offer_manage');
+    }
+
+    /**
+     * Turns "PHP, Symfony, php" into skill links for the offer.
+     * Existing skills are reused (case-insensitive); unknown names become new skills.
+     */
+    private function syncSkills(InternshipOffer $offer, string $text, SkillRepository $skills, EntityManagerInterface $em): void
+    {
+        $wanted = [];
+        foreach (explode(',', $text) as $raw) {
+            $name = trim($raw);
+            if ($name !== '') {
+                $wanted[mb_strtolower($name)] = mb_substr($name, 0, 80);
+            }
+        }
+
+        // Unlink skills the company removed from the list.
+        foreach ($offer->getSkills()->toArray() as $skill) {
+            if (!isset($wanted[mb_strtolower($skill->getName())])) {
+                $offer->removeSkill($skill);
+            }
+        }
+
+        // Link existing skills, or create the ones that don't exist yet.
+        foreach ($wanted as $name) {
+            $skill = $skills->findOneByNameInsensitive($name);
+
+            if ($skill === null) {
+                $skill = (new Skill())->setName($name);
+                $em->persist($skill);
+            }
+
+            $offer->addSkill($skill);
+        }
     }
 
     private function checkCsrf(InternshipOffer $offer, string $action, Request $request): void
