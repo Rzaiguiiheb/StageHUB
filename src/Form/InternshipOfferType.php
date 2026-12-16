@@ -2,16 +2,15 @@
 
 namespace App\Form;
 
-use App\Entity\InternshipOffer;
 use App\Entity\Company;
-use App\Entity\Skill;
+use App\Entity\InternshipOffer;
+use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
-use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
@@ -45,13 +44,15 @@ class InternshipOfferType extends AbstractType
             ->add('durationWeeks', IntegerType::class)
             ->add('city', TextType::class)
             ->add('nbStudents', IntegerType::class)
-            ->add('skills', EntityType::class, [
-                'class' => Skill::class,
-                'choice_label' => 'name',
-                'multiple' => true,
-                'expanded' => false,
-                'by_reference' => false,
+            ->add('skillsText', TextType::class, [
+                'label' => 'Skills',
+                'mapped' => false,
                 'required' => false,
+                'help' => 'Separate skills with commas, for example: PHP, Symfony, Docker. New skills are added automatically.',
+                'attr' => [
+                    'list' => 'skill-list',
+                    'placeholder' => 'PHP, Symfony, Docker',
+                ],
             ]);
     }
 
