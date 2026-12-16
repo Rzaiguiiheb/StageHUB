@@ -32,9 +32,13 @@ class InternshipOffer
     #[Assert\Length(max: 200)]
     private ?string $title = null;
 
-    #[ORM\Column(type: 'text')]
-    #[Assert\NotBlank]
+    // Optional: an offer has either a written description, a PDF catalog, or both.
+    #[ORM\Column(type: 'text', nullable: true)]
     private ?string $description = null;
+
+    // Relative path of the uploaded PDF catalog, e.g. uploads/offers/catalogs/abc.pdf
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $catalogPath = null;
 
     #[ORM\Column(type: 'date_immutable')]
     #[Assert\NotNull]
@@ -94,7 +98,10 @@ class InternshipOffer
     public function setTitle(string $title): static { $this->title = $title; return $this; }
 
     public function getDescription(): ?string { return $this->description; }
-    public function setDescription(string $description): static { $this->description = $description; return $this; }
+    public function setDescription(?string $description): static { $this->description = $description; return $this; }
+
+    public function getCatalogPath(): ?string { return $this->catalogPath; }
+    public function setCatalogPath(?string $catalogPath): static { $this->catalogPath = $catalogPath; return $this; }
 
     public function getStartDate(): ?\DateTimeImmutable { return $this->startDate; }
     public function setStartDate(\DateTimeImmutable $startDate): static { $this->startDate = $startDate; return $this; }
