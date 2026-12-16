@@ -1,0 +1,50 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}{{ company.name }}{% endblock %}
+
+{% block body %}
+<h1>{{ company.name }}</h1>
+
+{% if company.logoPath %}
+    <img src="/{{ company.logoPath }}" alt="Logo of {{ company.name }}" height="80" class="mb-3">
+{% endif %}
+
+<dl class="row">
+    <dt class="col-sm-3">Sector</dt>
+    <dd class="col-sm-9">{{ company.sector ?: '-' }}</dd>
+
+    <dt class="col-sm-3">City</dt>
+    <dd class="col-sm-9">{{ company.city }}</dd>
+
+    <dt class="col-sm-3">Website</dt>
+    <dd class="col-sm-9">
+        {% if company.website %}
+            <a href="{{ company.website }}" target="_blank" rel="noopener">{{ company.website }}</a>
+        {% else %}
+            -
+        {% endif %}
+    </dd>
+
+    <dt class="col-sm-3">Verified</dt>
+    <dd class="col-sm-9">{{ company.verified ? 'Yes' : 'No, offers cannot be published yet' }}</dd>
+</dl>
+
+<h4>Offers</h4>
+<ul>
+    {% for offer in company.offers %}
+        <li><a href="{{ path('offer_show', {id: offer.id}) }}">{{ offer.title }}</a> ({{ offer.status }})</li>
+    {% else %}
+        <li>No offers yet.</li>
+    {% endfor %}
+</ul>
+
+<div class="d-flex gap-2 mt-4">
+    <a class="btn btn-outline-secondary" href="{{ path('company_index') }}">Back to list</a>
+    <a class="btn btn-outline-primary" href="{{ path('company_edit', {id: company.id}) }}">Edit</a>
+    <form method="post" action="{{ path('company_delete', {id: company.id}) }}"
+          onsubmit="return confirm('Delete this company and its offers?');">
+        <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ company.id) }}">
+        <button class="btn btn-danger">Delete</button>
+    </form>
+</div>
+{% endblock %}
