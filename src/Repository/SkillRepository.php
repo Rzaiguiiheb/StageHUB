@@ -19,4 +19,15 @@ class SkillRepository extends ServiceEntityRepository
     {
         return $this->findBy([], ['name' => 'ASC']);
     }
+
+    /** Matches skill names regardless of case, so "php" and "PHP" are the same skill. */
+    public function findOneByNameInsensitive(string $name): ?Skill
+    {
+        return $this->createQueryBuilder('s')
+            ->andWhere('LOWER(s.name) = LOWER(:name)')
+            ->setParameter('name', $name)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
 }
