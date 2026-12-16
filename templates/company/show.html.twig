@@ -3,9 +3,18 @@
 {% block title %}{{ company.name }}{% endblock %}
 
 {% block body %}
-<a class="meta text-decoration-none" href="{{ path('company_index') }}"><i class="bi bi-arrow-left"></i> All companies</a>
+{% set visibleOffers = canManage ? company.offers : company.offers|filter(o => o.status == 'published') %}
 
-<div class="card-soft p-4 p-lg-5 mt-3 mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a class="meta text-decoration-none" href="{{ canManage ? path('app_home') : path('offer_index') }}">
+        <i class="bi bi-arrow-left"></i> {{ canManage ? 'Dashboard' : 'Catalog' }}
+    </a>
+    {% if canManage %}
+        <span class="badge bg-primary-subtle text-primary-emphasis"><i class="bi bi-person-badge"></i> Your company</span>
+    {% endif %}
+</div>
+
+<div class="card-soft p-4 p-lg-5 mb-4">
     <div class="d-flex flex-wrap justify-content-between gap-4">
         <div class="d-flex align-items-center gap-4">
             <div class="avatar lg">
@@ -29,14 +38,16 @@
             </div>
         </div>
 
-        <div class="d-flex align-items-start gap-2">
-            <a class="btn btn-outline-primary" href="{{ path('company_edit', {id: company.id}) }}"><i class="bi bi-pencil"></i> Edit</a>
-            <form method="post" action="{{ path('company_delete', {id: company.id}) }}"
-                  onsubmit="return confirm('Delete this company and all of its offers?');">
-                <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ company.id) }}">
-                <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
-            </form>
-        </div>
+        {% if canManage %}
+            <div class="d-flex align-items-start gap-2">
+                <a class="btn btn-outline-primary" href="{{ path('company_edit', {id: company.id}) }}"><i class="bi bi-pencil"></i> Edit</a>
+                <form method="post" action="{{ path('company_delete', {id: company.id}) }}"
+                      onsubmit="return confirm('Delete your company and all of its offers? This cannot be undone.');">
+                    <input type="hidden" name="_token" value="{{ csrf_token('delete' ~ company.id) }}">
+                    <button class="btn btn-outline-danger"><i class="bi bi-trash"></i> Delete</button>
+                </form>
+            </div>
+        {% endif %}
     </div>
 
     {% if company.website %}
@@ -49,23 +60,34 @@
 </div>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h4 class="fw-bold mb-0">Offers from {{ company.name }}</h4>
-    <a class="btn btn-sm btn-primary" href="{{ path('offer_new') }}"><i class="bi bi-plus-lg"></i> New offer</a>
+    <h4 class="fw-bold mb-0">{{ canManage ? 'Your offers' : 'Open offers' }}</h4>
+    {% if canManage %}
+        <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-primary" href="{{ path('offer_manage') }}"><i class="bi bi-kanban"></i> Manage</a>
+            <a class="btn btn-sm btn-primary" href="{{ path('offer_new') }}"><i class="bi bi-plus-lg"></i> New offer</a>
+        </div>
+    {% endif %}
 </div>
 
-{% if company.offers is empty %}
+{% if visibleOffers is empty %}
     <div class="card-soft">
         <div class="empty-state">
             <i class="bi bi-megaphone d-block mb-2"></i>
-            This company hasn't published any offers yet.
+            {% if canManage %}
+                You haven't published any offers yet.
+            {% else %}
+                This company has no open offers right now.
+            {% endif %}
         </div>
     </div>
 {% else %}
     <div class="row g-3">
-        {% for offer in company.offers %}
+        {% for offer in visibleOffers %}
             <div class="col-md-6">
                 <a class="card-soft offer-card d-block text-body text-decoration-none" href="{{ path('offer_show', {id: offer.id}) }}">
-                    <span class="badge status-badge {{ offer.status == 'published' ? 'bg-success' : (offer.status == 'closed' ? 'bg-dark' : 'bg-secondary') }}">{{ offer.status }}</span>
+                    {% if canManage %}
+                        <span class="badge status-badge {{ offer.status == 'published' ? 'bg-success' : (offer.status == 'closed' ? 'bg-dark' : 'bg-secondary') }}">{{ offer.status }}</span>
+                    {% endif %}
                     <div class="fw-semibold fs-5 pe-5">{{ offer.title }}</div>
                     <div class="meta mt-1">{{ offer.city }} · {{ offer.durationWeeks }} weeks</div>
                 </a>
