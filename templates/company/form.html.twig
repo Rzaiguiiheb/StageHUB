@@ -5,7 +5,10 @@
 {% block body %}
 <h1>{{ title }}</h1>
 
-{{ form(form) }}
+{{ form_start(form) }}
+    {{ form_widget(form) }}
+    <button type="submit" class="btn btn-primary mt-3">Save company</button>
+{{ form_end(form) }}
 
 <a class="btn btn-outline-secondary mt-3" href="{{ company is defined and company.id ? path('company_show', {id: company.id}) : path('company_index') }}">Cancel</a>
 {% endblock %}
