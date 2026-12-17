@@ -39,6 +39,17 @@
             <a class="nav-link {{ route in ['company_mine', 'company_index', 'company_new', 'company_edit'] ? 'active' : '' }}" href="{{ path('company_mine') }}">
                 <i class="bi bi-building"></i> My company
             </a>
+            
+	    <div class="nav-label">Student</div>
+            <a class="nav-link {{ route == 'student_profile' ? 'active' : '' }}" href="{{ path('student_profile') }}">
+                <i class="bi bi-person-badge"></i> My profile
+            </a>
+            <a class="nav-link {{ route == 'application_mine' ? 'active' : '' }}" href="{{ path('application_mine') }}">
+                <i class="bi bi-send-check"></i> My applications
+            </a>
+            <a class="nav-link {{ route == 'notification_index' ? 'active' : '' }}" href="{{ path('notification_index') }}">
+                <i class="bi bi-bell"></i> Notifications
+            </a>
         </nav>
 
         <div class="sidebar-footer">
